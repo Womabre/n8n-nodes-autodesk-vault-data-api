@@ -12,17 +12,35 @@ import { API_BASE } from '../utils/constants';
 import { queryValue } from '../definition/buildProperties';
 import { defineOperation, defineResource } from '../definition/defineOperation';
 import {
+	attributeName,
+	attributeNameFilter,
+	attributeNamespace,
+	attributeValue,
+	binaryPropertyName,
+	checkInComment,
 	extendedModels,
 	latestOnly,
 	lifecycleComment,
 	propDefIds,
+	propertyValues,
 	q,
 	releasedFilesOnly,
 	releasedOnly,
 	sort,
+	uploadFileName,
 	vaultId,
 } from '../definition/fields';
 import { resourceLocatorModes } from '../definition/loadOptions';
+import { folderId } from './folder';
+import { uploadForAddFile, uploadForCheckIn } from '../utils/upload';
+import {
+	addFileBody,
+	attributeValueBody,
+	checkInBody,
+	fileCategoriesBody,
+	filePropertiesBody,
+	latestFilesBody,
+} from '../utils/vault2027Bodies';
 
 interface BubbleNode {
 	type?: string;
@@ -236,6 +254,63 @@ export const resource = defineResource({
 	defaultOperation: 'getFileById',
 	operations: [
 		defineOperation({
+			name: 'Add File',
+			value: 'addFile',
+			action: 'Add file',
+			description:
+				'Upload a binary as a new file and its first version in a folder. Needs Vault 2027.2 or newer.',
+			method: 'POST',
+			path: '/vaults/{vaultId}/files',
+			fields: [vaultId, folderId, binaryPropertyName, uploadFileName, checkInComment],
+			buildBody: addFileBody,
+			requestStep: uploadForAddFile,
+			response: 'single',
+		}),
+		defineOperation({
+			name: 'Check In File',
+			value: 'checkInFile',
+			action: 'Check in file',
+			description:
+				'Check in a file you have checked out, with or without new content. Needs Vault 2027.2 or newer.',
+			method: 'POST',
+			path: '/vaults/{vaultId}/files/{fileMasterId}:checkin',
+			fields: [
+				vaultId,
+				fileMasterId,
+				{
+					displayName: 'Upload New Content',
+					name: 'uploadNewContent',
+					type: 'boolean',
+					default: true,
+					description:
+						'Whether to upload an input binary as the new content. Turn off to check in without new content.',
+				},
+				{ ...binaryPropertyName, displayOptions: { show: { uploadNewContent: [true] } } },
+				{ ...uploadFileName, displayOptions: { show: { uploadNewContent: [true] } } },
+				checkInComment,
+				{
+					displayName: 'Keep Checked Out',
+					name: 'keepCheckedOut',
+					type: 'boolean',
+					default: false,
+					description: 'Whether the file stays checked out to you after the check-in',
+				},
+			],
+			buildBody: checkInBody,
+			requestStep: uploadForCheckIn,
+			response: 'single',
+		}),
+		defineOperation({
+			name: 'Check Out File',
+			value: 'checkOutFile',
+			action: 'Check out file',
+			description: 'Check out the current version of a file to you. Needs Vault 2027.2 or newer.',
+			method: 'POST',
+			path: '/vaults/{vaultId}/files/{fileMasterId}:checkout',
+			fields: [vaultId, fileMasterId],
+			response: 'single',
+		}),
+		defineOperation({
 			name: 'Get File',
 			value: 'getFileById',
 			action: 'Get file',
@@ -245,6 +320,18 @@ export const resource = defineResource({
 			path: '/vaults/{vaultId}/files/{fileMasterId}',
 			fields: [vaultId, fileMasterId, releasedOnly],
 			query: { 'option[releasedOnly]': 'releasedOnly' },
+			response: 'single',
+		}),
+		defineOperation({
+			name: 'Get File Attributes',
+			value: 'getFileAttributes',
+			action: 'Get file attributes',
+			description:
+				'Retrieve the custom attributes of a file in one namespace. Needs Vault 2027.2 or newer.',
+			method: 'GET',
+			path: '/vaults/{vaultId}/files/{fileMasterId}/attributes',
+			fields: [vaultId, fileMasterId, attributeNamespace, attributeNameFilter],
+			query: { namespc: 'attributeNamespace', attribute: 'attributeName' },
 			response: 'single',
 		}),
 		defineOperation({
@@ -542,6 +629,40 @@ export const resource = defineResource({
 			response: 'collection',
 		}),
 		defineOperation({
+			name: 'Get Latest File Versions',
+			value: 'getLatestFileVersions',
+			action: 'Get latest file versions',
+			description:
+				'Retrieve the latest version of each of several files by file ID. Needs Vault 2027.2 or newer.',
+			method: 'POST',
+			path: '/vaults/{vaultId}/files/latest',
+			fields: [
+				vaultId,
+				{
+					displayName: 'File IDs',
+					name: 'fileMasterIds',
+					type: 'string',
+					required: true,
+					default: '',
+					placeholder: 'e.g. 213, 219',
+					description: 'The file (master) IDs to look up, separated by commas',
+				},
+				{
+					displayName: 'Checked In Only',
+					name: 'checkedInOnly',
+					type: 'boolean',
+					default: false,
+					description:
+						'Whether to return the highest checked-in version instead of the latest tip, which may be checked out',
+				},
+				propDefIds,
+			],
+			query: { 'option[checkedInOnly]': 'checkedInOnly', 'option[propDefIds]': 'propDefIds' },
+			buildBody: latestFilesBody,
+			response: 'collection',
+			paginated: false, // returns one version per requested ID in a single response
+		}),
+		defineOperation({
 			name: 'Get Many File Version Associated Change Orders',
 			value: 'getFileAssociatedChangeOrders',
 			action: 'Get many file version associated change orders',
@@ -665,6 +786,84 @@ export const resource = defineResource({
 			response: 'collection',
 		}),
 		defineOperation({
+			name: 'Set File Attribute',
+			value: 'setFileAttribute',
+			action: 'Set file attribute',
+			description: 'Set or clear one custom attribute on a file. Needs Vault 2027.2 or newer.',
+			method: 'PUT',
+			path: '/vaults/{vaultId}/files/{fileMasterId}/attributes',
+			fields: [vaultId, fileMasterId, attributeNamespace, attributeName, attributeValue],
+			query: { namespc: 'attributeNamespace', attribute: 'attributeName' },
+			requestStep: attributeValueBody,
+			response: 'empty',
+		}),
+		defineOperation({
+			name: 'Undo Check Out File',
+			value: 'undoCheckOutFile',
+			action: 'Undo check out file',
+			description:
+				'Release a file you have checked out, discarding the checkout. Needs Vault 2027.2 or newer.',
+			method: 'POST',
+			path: '/vaults/{vaultId}/files/{fileMasterId}:undo-checkout',
+			fields: [vaultId, fileMasterId],
+			response: 'single',
+		}),
+		defineOperation({
+			name: 'Update File Categories',
+			value: 'updateFileCategories',
+			action: 'Update file categories',
+			description: 'Change the category of one or more files. Needs Vault 2027.2 or newer.',
+			method: 'POST',
+			path: '/vaults/{vaultId}/files:update-categories',
+			fields: [
+				vaultId,
+				{
+					displayName: 'Category Updates',
+					name: 'fileCategoryUpdates',
+					type: 'fixedCollection',
+					typeOptions: { multipleValues: true },
+					default: {},
+					placeholder: 'Add Update',
+					description: 'One entry per file whose category should change',
+					options: [
+						{
+							displayName: 'Update',
+							name: 'update',
+							values: [
+								{
+									displayName: 'File ID',
+									name: 'fileId',
+									type: 'string',
+									default: '',
+									placeholder: 'e.g. 219',
+									description: 'The master ID of the file',
+								},
+								{
+									displayName: 'Category ID',
+									name: 'categoryId',
+									type: 'string',
+									default: '',
+									placeholder: 'e.g. 2',
+									description:
+										'The ID of the new category. Category > Get Many Categories lists them.',
+								},
+								{
+									displayName: 'Comment',
+									name: 'comment',
+									type: 'string',
+									default: '',
+									description: 'A comment recorded with the change',
+								},
+							],
+						},
+					],
+				},
+			],
+			buildBody: fileCategoriesBody,
+			response: 'collection',
+			paginated: false, // returns the files it changed in a single response
+		}),
+		defineOperation({
 			name: 'Update File Lifecycle Definitions',
 			value: 'updateFileLifecycleDefinitions',
 			action: 'Update file lifecycle definitions',
@@ -769,6 +968,18 @@ export const resource = defineResource({
 			buildBody: lifecycleStatesBody('files'),
 			response: 'collection',
 			paginated: false, // a lifecycle update returns the entities it changed; 2.0.1 never paged it
+		}),
+		defineOperation({
+			name: 'Update File Properties',
+			value: 'updateFileProperties',
+			action: 'Update file properties',
+			description:
+				'Write user-defined properties on the checked-out version of a file. Needs Vault 2027.2 or newer.',
+			method: 'POST',
+			path: '/vaults/{vaultId}/files/{fileMasterId}:update-properties',
+			fields: [vaultId, fileMasterId, propertyValues],
+			buildBody: filePropertiesBody,
+			response: 'single',
 		}),
 	],
 });

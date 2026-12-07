@@ -11,6 +11,7 @@ import {
 } from './methods/listSearch';
 
 // Import operations
+import { resource as categories } from './operations/category';
 import { resource as changeOrders } from './operations/changeOrder';
 import { resource as extSync } from './operations/extSync';
 import { resource as files } from './operations/file';
@@ -19,6 +20,7 @@ import { resource as group } from './operations/group';
 import { resource as items } from './operations/item';
 import { resource as jobs } from './operations/job';
 import { resource as lifecycle } from './operations/lifecycle';
+import { resource as numberingSchemes } from './operations/numberingScheme';
 import { resource as links } from './operations/links';
 import { resource as options } from './operations/option';
 import { resource as profile } from './operations/profile';
@@ -27,6 +29,7 @@ import { resource as role } from './operations/role';
 import { resource as search } from './operations/search';
 import { resource as server } from './operations/server';
 import { resource as session } from './operations/session';
+import { resource as unitsOfMeasure } from './operations/unitOfMeasure';
 import { resource as user } from './operations/user';
 import { resource as vault } from './operations/vault';
 
@@ -52,6 +55,9 @@ const resources = [
 	jobs,
 	extSync,
 	search,
+	categories,
+	unitsOfMeasure,
+	numberingSchemes,
 ];
 
 export class AutodeskVaultDataApi implements INodeType {
@@ -129,6 +135,7 @@ export class AutodeskVaultDataApi implements INodeType {
 				type: 'options',
 				noDataExpression: true,
 				options: [
+					{ name: 'Category', value: 'categories' },
 					{ name: 'Change Order', value: 'changeOrders' },
 					{ name: 'External Sync Task', value: 'extSyncTasks' },
 					{ name: 'File', value: 'files' },
@@ -138,6 +145,7 @@ export class AutodeskVaultDataApi implements INodeType {
 					{ name: 'Job', value: 'jobs' },
 					{ name: 'Lifecycle', value: 'lifecycle' },
 					{ name: 'Link', value: 'links' },
+					{ name: 'Numbering Scheme', value: 'numberingSchemes' },
 					{ name: 'Option', value: 'options' },
 					{ name: 'Profile', value: 'profile' },
 					{ name: 'Property', value: 'property' },
@@ -145,6 +153,7 @@ export class AutodeskVaultDataApi implements INodeType {
 					{ name: 'Search', value: 'search' },
 					{ name: 'Server', value: 'server' },
 					{ name: 'Session', value: 'session' },
+					{ name: 'Unit of Measure', value: 'unitsOfMeasure' },
 					{ name: 'User', value: 'user' },
 					{ name: 'Vault', value: 'vault' },
 				],

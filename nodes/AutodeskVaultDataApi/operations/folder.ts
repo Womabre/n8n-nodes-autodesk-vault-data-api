@@ -12,9 +12,11 @@ import {
 	sort,
 	vaultId,
 } from '../definition/fields';
-import { resourceLocatorModes } from '../definition/loadOptions';
+import { listLoadOptions, resourceLocatorModes } from '../definition/loadOptions';
+import { API_BASE } from '../utils/constants';
+import { createFolderBody } from '../utils/vault2027Bodies';
 
-const folderId: INodeProperties = {
+export const folderId: INodeProperties = {
 	displayName: 'Folder',
 	name: 'folderId',
 	type: 'resourceLocator',
@@ -34,6 +36,59 @@ export const resource = defineResource({
 	value: 'folders',
 	defaultOperation: 'getFolderById',
 	operations: [
+		defineOperation({
+			name: 'Create Folder',
+			value: 'createFolder',
+			action: 'Create folder',
+			description:
+				'Create one folder directly under an existing folder. Needs Vault 2027.2 or newer.',
+			method: 'POST',
+			path: '/vaults/{vaultId}/folders',
+			fields: [
+				vaultId,
+				{
+					...folderId,
+					displayName: 'Parent Folder',
+					name: 'parentFolderId',
+					description:
+						'The folder to create the new folder in. Select one from the list, or enter its ID ("root" or "1" is the root folder).',
+				},
+				{
+					displayName: 'Folder Name',
+					name: 'folderName',
+					type: 'string',
+					required: true,
+					default: '',
+					placeholder: 'e.g. 2027-Projects',
+					description: 'The name of the new folder. One level only: it cannot contain "/".',
+				},
+				{
+					displayName: 'Library Folder',
+					name: 'isLibrary',
+					type: 'boolean',
+					default: false,
+					description:
+						'Whether the new folder is a library folder. It must match the parent, except directly under the root.',
+				},
+				{
+					displayName: 'Category Name or ID',
+					name: 'folderCategoryId',
+					type: 'options',
+					typeOptions: {
+						loadOptionsDependsOn: ['vaultId'],
+						loadOptions: listLoadOptions(
+							`=${API_BASE}/vaults/{{$parameter["vaultId"]}}/categories?filter[entityClassId]=FLDR`,
+						),
+					},
+					default: '',
+					description:
+						'The folder category. Leave empty for the default folder category. Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
+					displayOptions: { hide: { vaultId: [''] } },
+				},
+			],
+			buildBody: createFolderBody,
+			response: 'single',
+		}),
 		defineOperation({
 			name: 'Get Folder',
 			value: 'getFolderById',

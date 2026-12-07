@@ -2,17 +2,24 @@ import { INodeProperties } from 'n8n-workflow';
 import { lifecycleDefinitionsBody, lifecycleStatesBody } from '../utils/lifecycleBody';
 import { defineOperation, defineResource } from '../definition/defineOperation';
 import {
+	attributeName,
+	attributeNameFilter,
+	attributeNamespace,
+	attributeValue,
 	extendedModels,
 	latestOnly,
 	lifecycleComment,
 	propDefIds,
+	propertyValues,
 	q,
 	releasedItemsOnly,
 	releasedOnly,
 	sort,
 	vaultId,
 } from '../definition/fields';
-import { resourceLocatorModes } from '../definition/loadOptions';
+import { listLoadOptions, resourceLocatorModes } from '../definition/loadOptions';
+import { API_BASE } from '../utils/constants';
+import { attributeValueBody, createItemBody } from '../utils/vault2027Bodies';
 
 const itemMasterId: INodeProperties = {
 	displayName: 'Item',
@@ -73,6 +80,148 @@ export const resource = defineResource({
 	defaultOperation: 'getItemById',
 	operations: [
 		defineOperation({
+			name: 'Create Item',
+			value: 'createItem',
+			action: 'Create item',
+			description:
+				'Create and commit a new item, numbered by a numbering scheme or by an explicit item number. Needs Vault 2027.2 or newer.',
+			method: 'POST',
+			path: '/vaults/{vaultId}/items',
+			fields: [
+				vaultId,
+				{
+					displayName: 'Category Name or ID',
+					name: 'itemCategoryId',
+					type: 'options',
+					typeOptions: {
+						loadOptionsDependsOn: ['vaultId'],
+						loadOptions: listLoadOptions(
+							`=${API_BASE}/vaults/{{$parameter["vaultId"]}}/categories?filter[entityClassId]=ITEM`,
+						),
+					},
+					required: true,
+					default: '',
+					description:
+						'The item category. Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
+					displayOptions: { hide: { vaultId: [''] } },
+				},
+				{
+					displayName: 'Numbering',
+					name: 'itemNumbering',
+					type: 'options',
+					options: [
+						{
+							name: 'Numbering Scheme',
+							value: 'scheme',
+							description: 'Let Vault generate the number from a numbering scheme',
+						},
+						{
+							name: 'Item Number',
+							value: 'number',
+							description: 'Give the item number yourself',
+						},
+					],
+					default: 'scheme',
+					description: 'How the new item gets its number',
+				},
+				{
+					displayName: 'Numbering Scheme Name or ID',
+					name: 'numberingSchemeId',
+					type: 'options',
+					typeOptions: {
+						loadOptionsDependsOn: ['vaultId'],
+						loadOptions: listLoadOptions(
+							`=${API_BASE}/vaults/{{$parameter["vaultId"]}}/numbering-schemes?filter[entityClassId]=ITEM`,
+						),
+					},
+					required: true,
+					default: '',
+					description:
+						'The item numbering scheme. Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
+					displayOptions: { show: { itemNumbering: ['scheme'] }, hide: { vaultId: [''] } },
+				},
+				{
+					displayName: 'Numbering Scheme Field Values',
+					name: 'numberingSchemeFieldInputs',
+					type: 'fixedCollection',
+					typeOptions: { multipleValues: true, sortable: true },
+					default: {},
+					placeholder: 'Add Field Value',
+					description:
+						'Values for the free-text and predefined-list fields of the scheme, in the order the scheme lists those fields. Leave empty for a fully automatic scheme.',
+					displayOptions: { show: { itemNumbering: ['scheme'] } },
+					options: [
+						{
+							displayName: 'Field Value',
+							name: 'input',
+							values: [
+								{
+									displayName: 'Value',
+									name: 'value',
+									type: 'string',
+									default: '',
+									placeholder: 'e.g. BRK-',
+									description: 'The value for the next scheme field that takes input',
+								},
+							],
+						},
+					],
+				},
+				{
+					displayName: 'Item Number',
+					name: 'itemNumber',
+					type: 'string',
+					required: true,
+					default: '',
+					placeholder: 'e.g. 100045',
+					description: 'The number of the new item, at most 128 characters',
+					displayOptions: { show: { itemNumbering: ['number'] } },
+				},
+				{
+					displayName: 'Title',
+					name: 'itemTitle',
+					type: 'string',
+					default: '',
+					placeholder: 'e.g. Bracket',
+					description: 'The item title',
+				},
+				{
+					displayName: 'Description',
+					name: 'itemDescription',
+					type: 'string',
+					default: '',
+					placeholder: 'e.g. Synced from Fusion Manage',
+					description: 'The item description',
+				},
+				{
+					displayName: 'Unit of Measure Name or ID',
+					name: 'unitOfMeasureId',
+					type: 'options',
+					typeOptions: {
+						loadOptionsDependsOn: ['vaultId'],
+						loadOptions: listLoadOptions(
+							`=${API_BASE}/vaults/{{$parameter["vaultId"]}}/units-of-measure`,
+						),
+					},
+					default: '',
+					description:
+						'The unit of measure. Leave empty for the category default. Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
+					displayOptions: { hide: { vaultId: [''] } },
+				},
+				{
+					displayName: 'Comment',
+					name: 'itemComment',
+					type: 'string',
+					default: '',
+					placeholder: 'e.g. Created from n8n',
+					description: 'The comment recorded with the commit',
+				},
+				propertyValues,
+			],
+			buildBody: createItemBody,
+			response: 'single',
+		}),
+		defineOperation({
 			name: 'Get Item',
 			value: 'getItemById',
 			action: 'Get item',
@@ -81,6 +230,18 @@ export const resource = defineResource({
 			path: '/vaults/{vaultId}/items/{itemMasterId}',
 			fields: [vaultId, itemMasterId, releasedOnly],
 			query: { 'option[releasedOnly]': 'releasedOnly' },
+			response: 'single',
+		}),
+		defineOperation({
+			name: 'Get Item Attributes',
+			value: 'getItemAttributes',
+			action: 'Get item attributes',
+			description:
+				'Retrieve the custom attributes of an item in one namespace. Needs Vault 2027.2 or newer.',
+			method: 'GET',
+			path: '/vaults/{vaultId}/items/{itemMasterId}/attributes',
+			fields: [vaultId, itemMasterId, attributeNamespace, attributeNameFilter],
+			query: { namespc: 'attributeNamespace', attribute: 'attributeName' },
 			response: 'single',
 		}),
 		defineOperation({
@@ -338,6 +499,18 @@ export const resource = defineResource({
 			path: '/vaults/{vaultId}/items',
 			fields: [vaultId],
 			response: 'collection',
+		}),
+		defineOperation({
+			name: 'Set Item Attribute',
+			value: 'setItemAttribute',
+			action: 'Set item attribute',
+			description: 'Set or clear one custom attribute on an item. Needs Vault 2027.2 or newer.',
+			method: 'PUT',
+			path: '/vaults/{vaultId}/items/{itemMasterId}/attributes',
+			fields: [vaultId, itemMasterId, attributeNamespace, attributeName, attributeValue],
+			query: { namespc: 'attributeNamespace', attribute: 'attributeName' },
+			requestStep: attributeValueBody,
+			response: 'empty',
 		}),
 		defineOperation({
 			name: 'Update Item Lifecycle Definitions',
