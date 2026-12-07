@@ -1,4 +1,10 @@
-import type { IHttpRequestMethods, INodeProperties, INodePropertyRouting } from 'n8n-workflow';
+import type {
+	IExecuteSingleFunctions,
+	IHttpRequestMethods,
+	IHttpRequestOptions,
+	INodeProperties,
+	INodePropertyRouting,
+} from 'n8n-workflow';
 import type { BodyBuilder } from './body';
 
 /**
@@ -22,6 +28,20 @@ export type ResponseKind = 'single' | 'collection' | 'empty' | 'binary' | 'heade
 export type FieldReference = string;
 
 /**
+ * A request step that a field map and a body builder cannot express, such as
+ * uploading content before the request that refers to it. It runs after the
+ * body builder, so it can add to the body that builder made.
+ */
+export interface RequestStep {
+	/** Every field the step reads; the builder checks the operation declares them. */
+	reads: string[];
+	run(
+		this: IExecuteSingleFunctions,
+		requestOptions: IHttpRequestOptions,
+	): Promise<IHttpRequestOptions>;
+}
+
+/**
  * The single description of one operation: the endpoint it calls, the fields
  * it shows, how those fields map onto the request, and its response kind.
  */
@@ -41,6 +61,8 @@ export interface OperationDefinition {
 	body?: Record<string, FieldReference>;
 	/** Builds the body from field values; runs after the `body` map. */
 	buildBody?: BodyBuilder;
+	/** Runs after `buildBody`, just before the request is sent. */
+	requestStep?: RequestStep;
 	response: ResponseKind;
 	/** Opt a collection out of Return All / Limit; say why in a comment. */
 	paginated?: false;

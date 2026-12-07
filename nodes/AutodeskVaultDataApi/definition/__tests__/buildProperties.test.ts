@@ -133,6 +133,30 @@ describe('buildProperties: routing', () => {
 		expect(preSend[0].name).toBe('buildBody');
 	});
 
+	it('runs a request step after the body builder', () => {
+		const buildBody = { reads: { query: '' }, build: () => ({}) };
+		const requestStep = {
+			reads: ['query'],
+			run: async function upload(options: object) {
+				return options;
+			},
+		};
+		const option = optionOf(
+			build(operation({ method: 'POST', fields: [thingId, query], buildBody, requestStep })),
+			'getThing',
+		);
+		expect((option.routing?.send?.preSend ?? []).map((step) => step.name)).toEqual([
+			'buildBody',
+			'upload',
+		]);
+	});
+
+	it('runs a request step on its own when there is no body builder', () => {
+		const requestStep = { reads: [], run: async (options: object) => options };
+		const option = optionOf(build(operation({ method: 'PUT', requestStep })), 'getThing');
+		expect(option.routing?.send?.preSend).toEqual([requestStep.run]);
+	});
+
 	it('uses the raw routing escape hatch unchanged', () => {
 		const routing = { request: { method: 'GET' as const, url: '=/x/{{$parameter["thingId"]}}' } };
 		expect(optionOf(build(operation({ routing })), 'getThing').routing).toBe(routing);
@@ -297,6 +321,17 @@ describe('buildProperties: refuses inconsistent definitions', () => {
 	it('a body builder that reads an undeclared field', () => {
 		const buildBody = { reads: { query: '' }, build: () => ({}) };
 		refuses(() => build(operation({ method: 'POST', buildBody })), /sends "query"/);
+	});
+
+	it('a request step that reads an undeclared field', () => {
+		const requestStep = { reads: ['query'], run: async (options: object) => options };
+		refuses(() => build(operation({ method: 'POST', requestStep })), /sends "query"/);
+	});
+
+	it('a request step next to raw routing', () => {
+		const requestStep = { reads: [], run: async (options: object) => options };
+		const routing = { request: { url: '=/x/{{$parameter["thingId"]}}' } };
+		refuses(() => build(operation({ routing, requestStep })), /raw routing and a request step/);
 	});
 
 	it('a field whose display depends on an undeclared field', () => {
