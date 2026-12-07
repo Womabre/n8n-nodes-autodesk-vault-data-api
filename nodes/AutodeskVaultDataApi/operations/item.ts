@@ -132,6 +132,7 @@ export const resource = defineResource({
 						loadOptionsDependsOn: ['vaultId'],
 						loadOptions: listLoadOptions(
 							`=${API_BASE}/vaults/{{$parameter["vaultId"]}}/numbering-schemes?filter[entityClassId]=ITEM`,
+							'={{$responseItem.name}}{{$responseItem.isActive === false ? " (inactive)" : ""}}',
 						),
 					},
 					required: true,

@@ -3,17 +3,33 @@ import { defineBody, type BodyBuilder } from '../definition/body';
 import type { RequestStep } from '../definition/defineOperation';
 import { API_BASE } from './constants';
 
-/** Rows of the Properties fixed collection, empty rows left out. */
+const NUMERIC_ID = /^[0-9]+$/;
+
+function text(value: unknown): string {
+	return String(value ?? '').trim();
+}
+
+/**
+ * Rows of the Properties fixed collection. A row left wholly empty is skipped;
+ * a row with a value but no numeric property definition ID fails, naming it,
+ * so no property is dropped without a word.
+ */
 export function propertyRows(
 	value: unknown,
+	fail: (message: string) => never,
 ): Array<{ propertyDefinitionId: string; value: string }> {
 	const rows = (value as { property?: IDataObject[] } | null)?.property ?? [];
-	return rows
-		.filter((row) => String(row.propertyDefinitionId ?? '').trim() !== '')
-		.map((row) => ({
-			propertyDefinitionId: String(row.propertyDefinitionId).trim(),
-			value: String(row.value ?? ''),
-		}));
+	const properties: Array<{ propertyDefinitionId: string; value: string }> = [];
+	rows.forEach((row, index) => {
+		const propertyDefinitionId = text(row.propertyDefinitionId);
+		const rowValue = String(row.value ?? '');
+		if (propertyDefinitionId === '' && rowValue === '') return;
+		if (!NUMERIC_ID.test(propertyDefinitionId)) {
+			fail(`Property ${index + 1} needs a numeric property definition ID`);
+		}
+		properties.push({ propertyDefinitionId, value: rowValue });
+	});
+	return properties;
 }
 
 /** Splits a list typed as IDs separated by commas, spaces or new lines. */
@@ -32,7 +48,7 @@ function vaultUrl(vaultId: unknown, path: string): string {
 export const filePropertiesBody: BodyBuilder = defineBody({
 	reads: { propertyValues: {} },
 	build(values, fail) {
-		const properties = propertyRows(values.propertyValues);
+		const properties = propertyRows(values.propertyValues, fail);
 		if (properties.length === 0) {
 			return fail('Add at least one property that has a property definition ID');
 		}
@@ -45,7 +61,7 @@ export const latestFilesBody: BodyBuilder = defineBody({
 	reads: { fileMasterIds: undefined },
 	build(values, fail) {
 		const ids = idList(values.fileMasterIds);
-		const invalid = ids.find((id) => !/^[0-9]+$/.test(id));
+		const invalid = ids.find((id) => !NUMERIC_ID.test(id));
 		if (invalid !== undefined) return fail(`"${invalid}" is not a numeric file ID`);
 		if (ids.length === 0) return fail('Enter at least one file ID');
 		return ids.map(Number);
@@ -57,16 +73,21 @@ export const fileCategoriesBody: BodyBuilder = defineBody({
 	reads: { vaultId: undefined, fileCategoryUpdates: {} },
 	build(values, fail) {
 		const rows = (values.fileCategoryUpdates as { update?: IDataObject[] } | null)?.update ?? [];
-		const updateFileCategoryRequests = rows
-			.filter((row) => String(row.fileId ?? '').trim() && String(row.categoryId ?? '').trim())
-			.map((row) => {
-				const request: IDataObject = {
-					entityUrl: vaultUrl(values.vaultId, `/files/${String(row.fileId).trim()}`),
-					categoryUrl: vaultUrl(values.vaultId, `/categories/${String(row.categoryId).trim()}`),
-				};
-				if (row.comment) request.comment = String(row.comment);
-				return request;
-			});
+		const updateFileCategoryRequests: IDataObject[] = [];
+		rows.forEach((row, index) => {
+			const fileId = text(row.fileId);
+			const categoryId = text(row.categoryId);
+			if (fileId === '' && categoryId === '' && !row.comment) return;
+			if (!NUMERIC_ID.test(fileId) || !NUMERIC_ID.test(categoryId)) {
+				fail(`Update ${index + 1} needs a numeric file ID and a numeric category ID`);
+			}
+			const request: IDataObject = {
+				entityUrl: vaultUrl(values.vaultId, `/files/${fileId}`),
+				categoryUrl: vaultUrl(values.vaultId, `/categories/${categoryId}`),
+			};
+			if (row.comment) request.comment = String(row.comment);
+			updateFileCategoryRequests.push(request);
+		});
 		if (updateFileCategoryRequests.length === 0) {
 			return fail('Add at least one update that has both a file ID and a category ID');
 		}
@@ -143,7 +164,7 @@ export const createItemBody: BodyBuilder = defineBody({
 		if (values.itemDescription) body.description = String(values.itemDescription);
 		if (values.itemComment) body.comment = String(values.itemComment);
 
-		const properties = propertyRows(values.propertyValues).map((row) => ({
+		const properties = propertyRows(values.propertyValues, fail).map((row) => ({
 			propertyDefinitionUrl: vaultUrl(
 				values.vaultId,
 				`/property-definitions/${row.propertyDefinitionId}`,

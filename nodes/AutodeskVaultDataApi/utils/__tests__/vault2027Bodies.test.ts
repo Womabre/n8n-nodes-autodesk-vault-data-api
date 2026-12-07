@@ -60,18 +60,36 @@ describe('latestFilesBody', () => {
 });
 
 describe('filePropertiesBody', () => {
-	it('sends the property rows and leaves out rows without a definition ID', async () => {
+	it('sends the property rows and skips rows left wholly empty', async () => {
 		const result = await body(filePropertiesBody, {
 			propertyValues: {
 				property: [
 					{ propertyDefinitionId: '96', value: 'Approved for build' },
-					{ propertyDefinitionId: ' ', value: 'ignored' },
+					{ propertyDefinitionId: ' ', value: '' },
 				],
 			},
 		});
 		expect(result).toEqual({
 			properties: [{ propertyDefinitionId: '96', value: 'Approved for build' }],
 		});
+	});
+
+	it('refuses a row with a value but no numeric definition ID, naming the row', async () => {
+		await expect(
+			body(filePropertiesBody, {
+				propertyValues: {
+					property: [
+						{ propertyDefinitionId: '96', value: 'a' },
+						{ propertyDefinitionId: '', value: 'lost' },
+					],
+				},
+			}),
+		).rejects.toThrow('Property 2 needs a numeric property definition ID');
+		await expect(
+			body(filePropertiesBody, {
+				propertyValues: { property: [{ propertyDefinitionId: 'Title', value: 'a' }] },
+			}),
+		).rejects.toThrow('Property 1 needs a numeric');
 	});
 
 	it('refuses an update with no property', async () => {
@@ -89,7 +107,7 @@ describe('fileCategoriesBody', () => {
 				update: [
 					{ fileId: '219', categoryId: '2', comment: 'Recategorised' },
 					{ fileId: '220', categoryId: '3', comment: '' },
-					{ fileId: '', categoryId: '3' },
+					{ fileId: '', categoryId: '' },
 				],
 			},
 		});
@@ -105,12 +123,29 @@ describe('fileCategoriesBody', () => {
 		});
 	});
 
-	it('refuses an update with no complete row', async () => {
+	it('refuses a half-filled or non-numeric row, naming it', async () => {
 		await expect(
 			body(fileCategoriesBody, {
 				vaultId: '9',
-				fileCategoryUpdates: { update: [{ fileId: '1' }] },
+				fileCategoryUpdates: {
+					update: [
+						{ fileId: '219', categoryId: '2' },
+						{ fileId: '220', categoryId: '' },
+					],
+				},
 			}),
+		).rejects.toThrow('Update 2 needs a numeric file ID and a numeric category ID');
+		await expect(
+			body(fileCategoriesBody, {
+				vaultId: '9',
+				fileCategoryUpdates: { update: [{ fileId: 'Bracket.ipt', categoryId: '2' }] },
+			}),
+		).rejects.toThrow('Update 1 needs a numeric');
+	});
+
+	it('refuses an update with no row', async () => {
+		await expect(
+			body(fileCategoriesBody, { vaultId: '9', fileCategoryUpdates: {} }),
 		).rejects.toThrow('both a file ID and a category ID');
 	});
 });

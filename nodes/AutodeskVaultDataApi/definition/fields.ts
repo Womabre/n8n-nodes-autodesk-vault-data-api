@@ -156,7 +156,7 @@ export const attributeNameFilter: INodeProperties = {
 	default: '',
 	placeholder: 'e.g. Project',
 	description:
-		'Return only this attribute. Leave empty to return every attribute in the namespace.',
+		'Return only this attribute. Leave empty to return every attribute in the namespace. Each attribute becomes one item; none found returns no items.',
 };
 
 /** The attribute name on Set, where it is required. */
@@ -198,6 +198,18 @@ export const uploadFileName: INodeProperties = {
 	placeholder: 'e.g. Bracket.ipt',
 	description:
 		"The name to upload the file as, extension included. Leave empty to use the binary's own file name.",
+};
+
+/** "File Name" on Check In: names the upload; the Vault file is not renamed. */
+export const checkInUploadFileName: INodeProperties = {
+	displayName: 'Upload File Name',
+	name: 'fileName',
+	type: 'string',
+	default: '',
+	placeholder: 'e.g. Bracket.ipt',
+	description:
+		"The name the new content is uploaded under, extension included. It does not rename the file in Vault. Leave empty to use the binary's own file name.",
+	displayOptions: { show: { uploadNewContent: [true] } },
 };
 
 export const checkInComment: INodeProperties = {

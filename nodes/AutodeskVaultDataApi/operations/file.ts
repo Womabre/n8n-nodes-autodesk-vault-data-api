@@ -18,6 +18,7 @@ import {
 	attributeValue,
 	binaryPropertyName,
 	checkInComment,
+	checkInUploadFileName,
 	extendedModels,
 	latestOnly,
 	lifecycleComment,
@@ -261,7 +262,20 @@ export const resource = defineResource({
 				'Upload a binary as a new file and its first version in a folder. Needs Vault 2027.2 or newer.',
 			method: 'POST',
 			path: '/vaults/{vaultId}/files',
-			fields: [vaultId, folderId, binaryPropertyName, uploadFileName, checkInComment],
+			fields: [
+				vaultId,
+				{
+					...folderId,
+					description:
+						'The folder to add the file to. Select one from the list, or provide the numeric folder ID directly.',
+					...resourceLocatorModes('searchFolders', 'e.g. 1', {
+						idHint: '"1" is the root folder ID',
+					}),
+				},
+				binaryPropertyName,
+				uploadFileName,
+				checkInComment,
+			],
 			buildBody: addFileBody,
 			requestStep: uploadForAddFile,
 			response: 'single',
@@ -286,7 +300,7 @@ export const resource = defineResource({
 						'Whether to upload an input binary as the new content. Turn off to check in without new content.',
 				},
 				{ ...binaryPropertyName, displayOptions: { show: { uploadNewContent: [true] } } },
-				{ ...uploadFileName, displayOptions: { show: { uploadNewContent: [true] } } },
+				checkInUploadFileName,
 				checkInComment,
 				{
 					displayName: 'Keep Checked Out',
