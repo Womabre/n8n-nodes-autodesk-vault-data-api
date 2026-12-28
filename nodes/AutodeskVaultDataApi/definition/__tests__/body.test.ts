@@ -4,7 +4,7 @@ import {
 	type IExecuteSingleFunctions,
 	type IHttpRequestOptions,
 } from 'n8n-workflow';
-import { bodyPreSend, defineBody } from '../body';
+import { bodyPreSend, defineBody, locatorValue } from '../body';
 
 function makeCtx(params: Record<string, unknown>) {
 	const getNodeParameter = vi.fn((name: string, ...fallback: unknown[]) => {
@@ -60,5 +60,29 @@ describe('bodyPreSend', () => {
 		const run = bodyPreSend(failing).call(ctx, options());
 		await expect(run).rejects.toBeInstanceOf(NodeOperationError);
 		await expect(bodyPreSend(failing).call(ctx, options())).rejects.toThrow('Enter something');
+	});
+});
+
+describe('locatorValue', () => {
+	it('returns the ID a resource locator holds', () => {
+		expect(locatorValue({ __rl: true, mode: 'list', value: '42' })).toBe('42');
+	});
+
+	it('returns any other value as it is', () => {
+		const value = { mode: 'list', value: '42' };
+		expect(locatorValue(value)).toBe(value);
+		expect(locatorValue('42')).toBe('42');
+		expect(locatorValue(undefined)).toBeUndefined();
+	});
+});
+
+describe('bodyPreSend with a resource locator', () => {
+	it('hands the builder the ID, not the locator object', async () => {
+		const builder = defineBody({
+			reads: { folder: undefined },
+			build: (values) => ({ folder: values.folder as string }),
+		});
+		const { ctx } = makeCtx({ folder: { __rl: true, mode: 'id', value: '7' } });
+		expect((await bodyPreSend(builder).call(ctx, options())).body).toEqual({ folder: '7' });
 	});
 });

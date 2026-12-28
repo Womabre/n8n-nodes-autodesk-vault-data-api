@@ -121,3 +121,141 @@ export const limit: INodeProperties = {
 	default: 50,
 	displayOptions: { show: { returnAll: [false] } },
 };
+
+/** Entity class filter for the Vault 2027.2 category and numbering scheme lists. */
+export const entityClassFilter: INodeProperties = {
+	displayName: 'Entity Class',
+	name: 'entityClassFilter',
+	type: 'options',
+	default: '',
+	description: 'Return only entries for this entity class. Leave on All to return every class.',
+	options: [
+		{ name: 'All', value: '' },
+		{ name: 'Change Order', value: 'CO' },
+		{ name: 'File', value: 'FILE' },
+		{ name: 'Folder', value: 'FLDR' },
+		{ name: 'Item', value: 'ITEM' },
+	],
+};
+
+export const attributeNamespace: INodeProperties = {
+	displayName: 'Namespace',
+	name: 'attributeNamespace',
+	type: 'string',
+	required: true,
+	default: '',
+	placeholder: 'e.g. Custom',
+	description: 'The attribute namespace to read or write',
+};
+
+/** The attribute name on Get, where it is optional (empty returns the whole namespace). */
+export const attributeNameFilter: INodeProperties = {
+	displayName: 'Attribute',
+	name: 'attributeName',
+	type: 'string',
+	default: '',
+	placeholder: 'e.g. Project',
+	description:
+		'Return only this attribute. Leave empty to return every attribute in the namespace. Each attribute becomes one item; none found returns no items.',
+};
+
+/** The attribute name on Set, where it is required. */
+export const attributeName: INodeProperties = {
+	displayName: 'Attribute',
+	name: 'attributeName',
+	type: 'string',
+	required: true,
+	default: '',
+	placeholder: 'e.g. Project',
+	description: 'The attribute to set',
+};
+
+export const attributeValue: INodeProperties = {
+	displayName: 'Value',
+	name: 'attributeValue',
+	type: 'string',
+	default: '',
+	placeholder: 'e.g. 2027-Bracket',
+	description: 'The value to store. An empty value clears the attribute.',
+};
+
+export const binaryPropertyName: INodeProperties = {
+	displayName: 'Input Binary Field',
+	name: 'binaryPropertyName',
+	type: 'string',
+	required: true,
+	default: 'data',
+	placeholder: 'e.g. data',
+	hint: 'The name of the input binary field holding the file to upload',
+	description: 'The name of the input binary field holding the file to upload',
+};
+
+export const uploadFileName: INodeProperties = {
+	displayName: 'File Name',
+	name: 'fileName',
+	type: 'string',
+	default: '',
+	placeholder: 'e.g. Bracket.ipt',
+	description:
+		"The name to upload the file as, extension included. Leave empty to use the binary's own file name.",
+};
+
+/** "File Name" on Check In: names the upload; the Vault file is not renamed. */
+export const checkInUploadFileName: INodeProperties = {
+	displayName: 'Upload File Name',
+	name: 'fileName',
+	type: 'string',
+	default: '',
+	placeholder: 'e.g. Bracket.ipt',
+	description:
+		"The name the new content is uploaded under, extension included. It does not rename the file in Vault. Leave empty to use the binary's own file name.",
+	displayOptions: { show: { uploadNewContent: [true] } },
+};
+
+export const checkInComment: INodeProperties = {
+	displayName: 'Comment',
+	name: 'checkInComment',
+	type: 'string',
+	default: '',
+	placeholder: 'e.g. Updated bracket geometry',
+	description: 'The comment recorded with the new version',
+};
+
+/**
+ * The fixed collection for writing property values on a create or update.
+ * Each row is a property definition ID and the value to write.
+ */
+export const propertyValues: INodeProperties = {
+	displayName: 'Properties',
+	name: 'propertyValues',
+	type: 'fixedCollection',
+	typeOptions: { multipleValues: true },
+	default: {},
+	placeholder: 'Add Property',
+	description: 'User-defined properties to write, one row per property',
+	options: [
+		{
+			displayName: 'Property',
+			name: 'property',
+			values: [
+				{
+					displayName: 'Property Definition ID',
+					name: 'propertyDefinitionId',
+					type: 'string',
+					default: '',
+					placeholder: 'e.g. 96',
+					description:
+						'The ID of the property definition. Property > Get Many Property Definitions lists them.',
+				},
+				{
+					displayName: 'Value',
+					name: 'value',
+					type: 'string',
+					default: '',
+					placeholder: 'e.g. Approved for build',
+					description: 'The value to write',
+				},
+			],
+		},
+	],
+};

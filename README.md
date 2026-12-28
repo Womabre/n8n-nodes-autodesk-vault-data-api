@@ -8,7 +8,7 @@ This is an n8n community node for interacting with the [Autodesk Vault Data API]
 [Operations](#operations)  
 [Credentials](#credentials)  
 [Compatibility](#compatibility)  
-[Resources](#resources)  
+[Resources](#resources)
 
 ---
 
@@ -19,6 +19,15 @@ Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes
 ---
 
 ## Operations
+
+Operations marked † need Vault 2027.2 or later (Vault Data API 2.2.0); see [Compatibility](#compatibility).
+
+### Category
+
+| Operation             | Description                                      |
+| --------------------- | ------------------------------------------------ |
+| Get Category †        | Retrieve a category by ID                        |
+| Get Many Categories † | List categories, optionally for one entity class |
 
 ### Change Order
 
@@ -47,7 +56,11 @@ Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes
 
 | Operation                                       | Description                                                                         |
 | ----------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Add File †                                      | Upload a binary as a new file and its first version in a folder                     |
+| Check In File †                                 | Check in a checked-out file, with or without new content (uploaded from a binary)   |
+| Check Out File †                                | Check out the current version of a file                                             |
 | Get File                                        | Retrieve a file by master ID, optionally returning the latest released version only |
+| Get File Attributes †                           | Retrieve the custom attributes of a file in one namespace                           |
 | Get File Version                                | Retrieve a specific file version by ID                                              |
 | Get File Version Content                        | Download the binary content of a file version                                       |
 | Get File Version LMV Bubble JSON                | Retrieve the bubble.json metadata for Large Model Viewer (DWF/DWFx files)           |
@@ -62,14 +75,20 @@ Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes
 | Get Many File Version Associated Item Versions  | List item versions assigned to a file version                                       |
 | Get Many File Version Markups                   | List all markups on a file version                                                  |
 | Get Many File Version Visualization Attachments | List visualization attachments for a file version                                   |
+| Get Latest File Versions †                      | Retrieve the latest version of several files by file ID                             |
 | Get Many File Versions                          | List file versions with optional filters                                            |
+| Set File Attribute †                            | Set or clear one custom attribute on a file                                         |
+| Undo Check Out File †                           | Release a checked-out file                                                          |
+| Update File Categories †                        | Change the category of one or more files                                            |
 | Update File Lifecycle Definitions               | Move files onto a different lifecycle definition                                    |
 | Update File Lifecycle States                    | Update the lifecycle state of one or more files                                     |
+| Update File Properties †                        | Write user-defined properties on the checked-out version of a file                  |
 
 ### Folder
 
 | Operation                           | Description                                        |
 | ----------------------------------- | -------------------------------------------------- |
+| Create Folder †                     | Create one folder under an existing folder         |
 | Get Folder                          | Retrieve a folder by ID                            |
 | Get Many Folder Contents            | List files and items in a folder                   |
 | Get Many Subfolders                 | List direct subfolders of a folder                 |
@@ -86,24 +105,27 @@ Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes
 
 ### Item
 
-| Operation                                      | Description                                              |
-| ---------------------------------------------- | -------------------------------------------------------- |
-| Get Item                                       | Retrieve an item by master ID                            |
-| Get Item External Sync Info                    | Retrieve one external sync info entry by name            |
-| Get Item History                               | Retrieve the version history of an item                  |
-| Get Item Version                               | Retrieve a specific item version by ID                   |
-| Get Item Version BOM                           | Retrieve the Bill of Materials for an item version       |
-| Get Item Version External Sync Info            | Retrieve one external sync info entry on an item version |
-| Get Item Version Thumbnail                     | Retrieve the thumbnail image for an item version         |
-| Get Item Version Where Used                    | List parent items that reference an item version         |
-| Get Many Item Version Associated Change Orders | List change orders associated with an item               |
-| Get Many Item Version Associated Files         | List files assigned to an item version                   |
-| Get Many Item External Sync Infos              | List all external sync info entries stored on an item    |
-| Get Many Item Version External Sync Infos      | List all external sync info entries on an item version   |
-| Get Many Item Versions                         | List item versions with optional filters                 |
-| Get Many Items                                 | List all items in a vault                                |
-| Update Item Lifecycle Definitions              | Move items onto a different lifecycle definition         |
-| Update Item Lifecycle States                   | Update the lifecycle state of one or more items          |
+| Operation                                      | Description                                                          |
+| ---------------------------------------------- | -------------------------------------------------------------------- |
+| Create Item †                                  | Create an item, numbered by a numbering scheme or an explicit number |
+| Get Item                                       | Retrieve an item by master ID                                        |
+| Get Item Attributes †                          | Retrieve the custom attributes of an item in one namespace           |
+| Get Item External Sync Info                    | Retrieve one external sync info entry by name                        |
+| Get Item History                               | Retrieve the version history of an item                              |
+| Get Item Version                               | Retrieve a specific item version by ID                               |
+| Get Item Version BOM                           | Retrieve the Bill of Materials for an item version                   |
+| Get Item Version External Sync Info            | Retrieve one external sync info entry on an item version             |
+| Get Item Version Thumbnail                     | Retrieve the thumbnail image for an item version                     |
+| Get Item Version Where Used                    | List parent items that reference an item version                     |
+| Get Many Item Version Associated Change Orders | List change orders associated with an item                           |
+| Get Many Item Version Associated Files         | List files assigned to an item version                               |
+| Get Many Item External Sync Infos              | List all external sync info entries stored on an item                |
+| Get Many Item Version External Sync Infos      | List all external sync info entries on an item version               |
+| Get Many Item Versions                         | List item versions with optional filters                             |
+| Get Many Items                                 | List all items in a vault                                            |
+| Set Item Attribute †                           | Set or clear one custom attribute on an item                         |
+| Update Item Lifecycle Definitions              | Move items onto a different lifecycle definition                     |
+| Update Item Lifecycle States                   | Update the lifecycle state of one or more items                      |
 
 ### Job
 
@@ -128,6 +150,13 @@ Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes
 | -------------- | ------------------------- |
 | Get Link       | Retrieve a link by ID     |
 | Get Many Links | List all links in a vault |
+
+### Numbering Scheme
+
+| Operation                    | Description                                             |
+| ---------------------------- | ------------------------------------------------------- |
+| Get Numbering Scheme †       | Retrieve a numbering scheme and its fields by ID        |
+| Get Many Numbering Schemes † | List numbering schemes, optionally for one entity class |
 
 ### Option
 
@@ -186,6 +215,13 @@ Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes
 | Get Session    | Retrieve a session by ID (use `@current` for the active session) |
 | Delete Session | Delete a session (logs out)                                      |
 
+### Unit of Measure
+
+| Operation                   | Description                           |
+| --------------------------- | ------------------------------------- |
+| Get Unit of Measure †       | Retrieve a unit of measure by ID      |
+| Get Many Units of Measure † | List every unit of measure in a vault |
+
 ### User
 
 | Operation                     | Description                                             |
@@ -237,10 +273,15 @@ Required fields:
 
 - **n8n version:** built and tested against n8n 2.x (`n8n-workflow` 2.x); the peer dependency is left open (`*`) as n8n recommends for community nodes
 - **Node.js:** `>=22`
-- Tested against Autodesk Vault Data API v2 (spec version 2.1.0)
+- Built against Autodesk Vault Data API v2 (spec version 2.2.0)
 - The External Sync Task and Lifecycle resources, and the lifecycle update operations on File,
   Folder and Item, use endpoints added in Vault Data API 2.1.0 and require **Vault 2027.1 or
-  later**. Every other operation works from Vault 2025.2 onward.
+  later**.
+- The operations marked † use endpoints added in Vault Data API 2.2.0 and require **Vault
+  2027.2 or later**. Add File and Check In File upload the input binary through the file upload
+  channel (session, parts, complete) before they create or check in the file. An upload that
+  fails part-way is not resumed: run the node again to start a new upload.
+- Every other operation works from Vault 2025.2 onward.
 
 ---
 

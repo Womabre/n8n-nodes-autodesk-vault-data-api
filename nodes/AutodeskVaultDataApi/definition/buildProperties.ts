@@ -135,7 +135,10 @@ function routing(operation: OperationDefinition): INodePropertyRouting {
 	if (operation.response === 'binary') request.encoding = 'arraybuffer';
 
 	const result: INodePropertyRouting = { request };
-	if (operation.buildBody) result.send = { preSend: [bodyPreSend(operation.buildBody)] };
+	const preSend = [];
+	if (operation.buildBody) preSend.push(bodyPreSend(operation.buildBody));
+	if (operation.requestStep) preSend.push(operation.requestStep.run);
+	if (preSend.length > 0) result.send = { preSend };
 	const postReceive = outputActions(operation);
 	if (postReceive.length > 0) result.output = { postReceive };
 	return result;
@@ -161,6 +164,7 @@ function referencedFields(operation: OperationDefinition): string[] {
 		for (const reference of Object.values(map ?? {})) names.push(referencedName(reference));
 	}
 	names.push(...Object.keys(operation.buildBody?.reads ?? {}));
+	names.push(...(operation.requestStep?.reads ?? []));
 	return names;
 }
 
@@ -229,6 +233,9 @@ function checkOperation(resource: string, operation: OperationDefinition): void 
 		refuse(
 			'is a paginated collection on raw routing, which carries no pagination; set paginated: false',
 		);
+	}
+	if (operation.routing && operation.requestStep) {
+		refuse('has raw routing and a request step; put the step in the routing');
 	}
 	if (
 		(operation.method === 'GET' || operation.method === 'HEAD') &&

@@ -12,7 +12,56 @@ import frozenNode from '../../../test-fixtures/node-2.0.1.json';
  * apart from the changes listed in INTENDED_CHANGES. Delete this test and its
  * fixtures once the migration is released.
  */
-const after = canonical(describeOperations(new AutodeskVaultDataApi().description));
+const full = canonical(describeOperations(new AutodeskVaultDataApi().description));
+
+/**
+ * Operations added after 2.0.1 (Vault Data API 2.2.0, Vault 2027.2), keyed
+ * `resource/operation`, and the resources that hold nothing but such
+ * operations. They had no 2.0.1 behaviour to keep; this test compares the rest
+ * of the node and checks the list matches what the node really adds.
+ */
+const ADDED_RESOURCES = ['categories', 'unitsOfMeasure', 'numberingSchemes'];
+const ADDED_OPERATIONS = [
+	'categories/getCategoryById',
+	'categories/getCategories',
+	'unitsOfMeasure/getUnitOfMeasureById',
+	'unitsOfMeasure/getUnitsOfMeasure',
+	'numberingSchemes/getNumberingSchemeById',
+	'numberingSchemes/getNumberingSchemes',
+	'files/addFile',
+	'files/checkInFile',
+	'files/checkOutFile',
+	'files/getFileAttributes',
+	'files/getLatestFileVersions',
+	'files/setFileAttribute',
+	'files/undoCheckOutFile',
+	'files/updateFileCategories',
+	'files/updateFileProperties',
+	'folders/createFolder',
+	'items/createItem',
+	'items/getItemAttributes',
+	'items/setItemAttribute',
+];
+
+/** The node without what was added after 2.0.1. */
+function withoutAdded(view: DescriptionView): DescriptionView {
+	const resources: DescriptionView['resources'] = {};
+	for (const [resource, entry] of Object.entries(view.resources)) {
+		if (ADDED_RESOURCES.includes(resource)) continue;
+		resources[resource] = {
+			...entry,
+			operations: entry.operations.filter(
+				(operation) => !ADDED_OPERATIONS.includes(`${resource}/${operation}`),
+			),
+		};
+	}
+	const operations = Object.fromEntries(
+		Object.entries(view.operations).filter(([key]) => !ADDED_OPERATIONS.includes(key)),
+	);
+	return { resources, operations };
+}
+
+const after = withoutAdded(full);
 
 /**
  * Hooks that kept their behaviour but changed their name: an inline function
@@ -150,6 +199,18 @@ function withIntendedChanges(view: DescriptionView): DescriptionView {
 
 const expected = withIntendedChanges(before);
 
+describe('operations added after 2.0.1', () => {
+	it('lists exactly the operations 2.0.1 did not have', () => {
+		const added = Object.keys(full.operations).filter((key) => !(key in before.operations));
+		expect(added.sort()).toEqual([...ADDED_OPERATIONS].sort());
+	});
+
+	it('lists exactly the resources 2.0.1 did not have', () => {
+		const added = Object.keys(full.resources).filter((resource) => !(resource in before.resources));
+		expect(added.sort()).toEqual([...ADDED_RESOURCES].sort());
+	});
+});
+
 describe('description equivalence with 2.0.1, apart from the intended changes', () => {
 	it('has the same resources, operation order and default operations', () => {
 		expect(after.resources).toEqual(expected.resources);
@@ -183,10 +244,19 @@ describe('node-level equivalence with 2.0.1', () => {
 		expect(JSON.parse(JSON.stringify(node))).toEqual(frozenNode.node);
 	});
 
-	it('has the same authentication and resource selectors', () => {
-		const selectors = properties.filter(
-			(property) => property.name === 'authentication' || property.name === 'resource',
-		);
+	it('has the same authentication and resource selectors, apart from the added resources', () => {
+		const selectors = properties
+			.filter((property) => property.name === 'authentication' || property.name === 'resource')
+			.map((property) =>
+				property.name === 'resource'
+					? {
+							...property,
+							options: (property.options as Array<{ value: string }>).filter(
+								(option) => !ADDED_RESOURCES.includes(option.value),
+							),
+						}
+					: property,
+			);
 		expect(JSON.parse(JSON.stringify(selectors))).toEqual(frozenNode.selectors);
 	});
 
@@ -194,6 +264,12 @@ describe('node-level equivalence with 2.0.1', () => {
 		const operationSelectors = Object.fromEntries(
 			properties
 				.filter((property) => property.name === 'operation')
+				.filter(
+					(selector) =>
+						!ADDED_RESOURCES.includes(
+							(selector.displayOptions?.show?.resource as string[]).join(','),
+						),
+				)
 				.map((selector) => {
 					const settings: Partial<typeof selector> = { ...selector };
 					delete settings.options;

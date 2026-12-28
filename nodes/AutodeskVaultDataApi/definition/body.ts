@@ -1,4 +1,5 @@
 import {
+	GenericValue,
 	IDataObject,
 	IExecuteSingleFunctions,
 	IHttpRequestOptions,
@@ -21,12 +22,16 @@ export interface BodyBuilder {
 	reads: Record<string, unknown>;
 	/**
 	 * Returns the body. An object is merged into the body the request's field
-	 * map already built; an array is sent as the whole body.
+	 * map already built; an array (of objects or plain values) is sent as the
+	 * whole body.
 	 * Call `fail` when the input cannot make a valid request; it shows the
 	 * message as a node error and does not return.
 	 */
-	build(values: FieldValues, fail: (message: string) => never): IDataObject | IDataObject[];
+	build(values: FieldValues, fail: (message: string) => never): BuiltBody;
 }
+
+/** What a body builder returns: an object to merge, or a whole array body. */
+export type BuiltBody = IDataObject | IDataObject[] | GenericValue[];
 
 /**
  * Declares a body builder whose `build` can read only the fields listed in
@@ -34,12 +39,20 @@ export interface BodyBuilder {
  */
 export function defineBody<Field extends string>(builder: {
 	reads: Record<Field, unknown>;
-	build(
-		values: Record<Field, unknown>,
-		fail: (message: string) => never,
-	): IDataObject | IDataObject[];
+	build(values: Record<Field, unknown>, fail: (message: string) => never): BuiltBody;
 }): BodyBuilder {
 	return builder;
+}
+
+/**
+ * A resource locator field comes back as `{ __rl, mode, value }`; a body is
+ * built from the ID it holds. Any other value is returned as it is.
+ */
+export function locatorValue(value: unknown): unknown {
+	if (value && typeof value === 'object' && '__rl' in value && 'value' in value) {
+		return (value as { value: unknown }).value;
+	}
+	return value;
 }
 
 /** The preSend action that reads a builder's fields and sets the body. */
@@ -50,10 +63,11 @@ export function bodyPreSend(builder: BodyBuilder) {
 	): Promise<IHttpRequestOptions> {
 		const values: FieldValues = {};
 		for (const [name, fallback] of Object.entries(builder.reads)) {
-			values[name] =
+			const value =
 				fallback === undefined
 					? this.getNodeParameter(name)
 					: this.getNodeParameter(name, fallback);
+			values[name] = locatorValue(value);
 		}
 
 		const fail = (message: string): never => {
