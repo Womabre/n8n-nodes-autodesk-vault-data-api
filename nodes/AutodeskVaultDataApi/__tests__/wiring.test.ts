@@ -9,6 +9,7 @@ import type {
 import { AutodeskVaultDataApi } from '../AutodeskVaultDataApi.node';
 import { splitResults } from '../utils/response';
 import { queryValue } from '../definition/buildProperties';
+import frozen from '../../../test-fixtures/description-2.0.1.json';
 
 /**
  * Regression checks on the declarative wiring for bugs fixed in 2.0.1. The
@@ -138,6 +139,107 @@ describe('resources', () => {
 });
 
 /**
+ * The request of every operation added after 2.0.1 (Vault Data API 2.2.0,
+ * Vault 2027.2): method, path and query, written out as the API reference
+ * gives them. The equivalence test leaves these operations out, so nothing
+ * else pins what they send.
+ */
+describe('requests of the operations added after 2.0.1', () => {
+	type Request = [key: string, method: string, path: string, query?: Record<string, string>];
+
+	const attribute = { namespc: 'attributeNamespace', attribute: 'attributeName' };
+	const entityClass = { 'filter[entityClassId]': 'entityClassFilter' };
+
+	// `{name}` in a path is the node parameter of that name; a query maps the
+	// name the API takes to the node parameter that fills it.
+	const REQUESTS: Request[] = [
+		['categories/getCategories', 'GET', '/vaults/{vaultId}/categories', entityClass],
+		['categories/getCategoryById', 'GET', '/vaults/{vaultId}/categories/{categoryId}'],
+		['files/addFile', 'POST', '/vaults/{vaultId}/files'],
+		['files/checkInFile', 'POST', '/vaults/{vaultId}/files/{fileMasterId}:checkin'],
+		['files/checkOutFile', 'POST', '/vaults/{vaultId}/files/{fileMasterId}:checkout'],
+		[
+			'files/getFileAttributes',
+			'GET',
+			'/vaults/{vaultId}/files/{fileMasterId}/attributes',
+			attribute,
+		],
+		[
+			'files/getLatestFileVersions',
+			'POST',
+			'/vaults/{vaultId}/files/latest',
+			{ 'option[checkedInOnly]': 'checkedInOnly', 'option[propDefIds]': 'propDefIds' },
+		],
+		[
+			'files/setFileAttribute',
+			'PUT',
+			'/vaults/{vaultId}/files/{fileMasterId}/attributes',
+			attribute,
+		],
+		['files/undoCheckOutFile', 'POST', '/vaults/{vaultId}/files/{fileMasterId}:undo-checkout'],
+		['files/updateFileCategories', 'POST', '/vaults/{vaultId}/files:update-categories'],
+		[
+			'files/updateFileProperties',
+			'POST',
+			'/vaults/{vaultId}/files/{fileMasterId}:update-properties',
+		],
+		['folders/createFolder', 'POST', '/vaults/{vaultId}/folders'],
+		['items/createItem', 'POST', '/vaults/{vaultId}/items'],
+		[
+			'items/getItemAttributes',
+			'GET',
+			'/vaults/{vaultId}/items/{itemMasterId}/attributes',
+			attribute,
+		],
+		[
+			'items/setItemAttribute',
+			'PUT',
+			'/vaults/{vaultId}/items/{itemMasterId}/attributes',
+			attribute,
+		],
+		[
+			'numberingSchemes/getNumberingSchemeById',
+			'GET',
+			'/vaults/{vaultId}/numbering-schemes/{numberingSchemeId}',
+		],
+		[
+			'numberingSchemes/getNumberingSchemes',
+			'GET',
+			'/vaults/{vaultId}/numbering-schemes',
+			entityClass,
+		],
+		[
+			'unitsOfMeasure/getUnitOfMeasureById',
+			'GET',
+			'/vaults/{vaultId}/units-of-measure/{unitOfMeasureId}',
+		],
+		['unitsOfMeasure/getUnitsOfMeasure', 'GET', '/vaults/{vaultId}/units-of-measure'],
+	];
+
+	it('covers exactly the operations 2.0.1 did not have', () => {
+		const added = operations
+			.map((op) => `${op.resource}/${op.value}`)
+			.filter((key) => !(key in frozen.operations));
+		expect(REQUESTS.map(([key]) => key).sort()).toEqual(added.sort());
+	});
+
+	it.each(REQUESTS)('%s sends %s %s', (key, method, path, query) => {
+		const [resource, value] = key.split('/');
+		const request = operation(resource, value).routing?.request;
+		const url = path.replace(/\{(\w+)\}/g, (_match, name: string) => `{{$parameter["${name}"]}}`);
+
+		expect(request?.method).toBe(method);
+		expect(request?.url).toBe(`=/AutodeskDM/Services/api/vault/v2${url}`);
+		expect(request?.qs).toEqual(
+			query &&
+				Object.fromEntries(
+					Object.entries(query).map(([name, parameter]) => [name, queryValue(parameter)]),
+				),
+		);
+	});
+});
+
+/**
  * Each operation with a body builder runs the right one: its preSend, taken
  * from the built node, produces that builder's body. The equivalence test
  * cannot see this, because every builder runs through the same preSend.
@@ -157,6 +259,22 @@ describe('body builders per operation', () => {
 
 	it('jobs/addJob builds a job', async () => {
 		expect(await bodyOf('jobs', 'addJob', { jobType: 'MyJob' })).toEqual({ jobType: 'MyJob' });
+	});
+
+	// n8n sends no body at all for an empty object, so the check-in has to
+	// carry one even when the user sets nothing.
+	it('files/checkInFile has a body without a comment or new content', async () => {
+		const preSend = operation('files', 'checkInFile').routing?.send?.preSend ?? [];
+		expect(preSend).toHaveLength(2);
+		const params: Record<string, unknown> = { uploadNewContent: false };
+		const ctx = {
+			getNodeParameter: (name: string, fallback?: unknown) =>
+				name in params ? params[name] : fallback,
+			getNode: () => ({ name: 'Vault', type: 'autodeskVaultDataApi', typeVersion: 1.1 }),
+		} as unknown as IExecuteSingleFunctions;
+		let options = { url: '/x', method: 'POST' } as IHttpRequestOptions;
+		for (const step of preSend) options = await step.call(ctx, options);
+		expect(options.body).toEqual({ keepCheckedOut: false });
 	});
 
 	it('extSyncTasks operations build a task, a task list and a query', async () => {
