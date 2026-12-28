@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AutodeskVaultDataApi } from '../AutodeskVaultDataApi.node';
 import { describeOperations, type DescriptionView } from './helpers/describeOperations';
+import { ADDED_REQUESTS } from './helpers/addedRequests';
 import { queryValue } from '../definition/buildProperties';
 import frozen from '../../../test-fixtures/description-2.0.1.json';
 import frozenNode from '../../../test-fixtures/node-2.0.1.json';
@@ -19,29 +20,13 @@ const full = canonical(describeOperations(new AutodeskVaultDataApi().description
  * `resource/operation`, and the resources that hold nothing but such
  * operations. They had no 2.0.1 behaviour to keep; this test compares the rest
  * of the node and checks the list matches what the node really adds.
+ *
+ * The operations come from the table wiring.test.ts pins their requests with,
+ * so an operation added without a pinned request fails here. That table does
+ * not need the fixtures and stays when this test goes.
  */
 const ADDED_RESOURCES = ['categories', 'unitsOfMeasure', 'numberingSchemes'];
-const ADDED_OPERATIONS = [
-	'categories/getCategoryById',
-	'categories/getCategories',
-	'unitsOfMeasure/getUnitOfMeasureById',
-	'unitsOfMeasure/getUnitsOfMeasure',
-	'numberingSchemes/getNumberingSchemeById',
-	'numberingSchemes/getNumberingSchemes',
-	'files/addFile',
-	'files/checkInFile',
-	'files/checkOutFile',
-	'files/getFileAttributes',
-	'files/getLatestFileVersions',
-	'files/setFileAttribute',
-	'files/undoCheckOutFile',
-	'files/updateFileCategories',
-	'files/updateFileProperties',
-	'folders/createFolder',
-	'items/createItem',
-	'items/getItemAttributes',
-	'items/setItemAttribute',
-];
+const ADDED_OPERATIONS = ADDED_REQUESTS.map(([key]) => key);
 
 /** The node without what was added after 2.0.1. */
 function withoutAdded(view: DescriptionView): DescriptionView {
