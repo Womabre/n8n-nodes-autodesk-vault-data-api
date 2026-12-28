@@ -250,9 +250,11 @@ function statusOf(error: unknown): number | undefined {
  * The node error for a failed upload: it names the step and keeps Vault's own
  * description, with a hint only where one applies.
  *
- * The file name goes in the description, never in the message: n8n replaces a
- * message that contains a system error code anywhere in it, and file names do
- * ("BaseAccessory.ipt" contains EACCES).
+ * The message names the file, because the message is all that an item shows
+ * when the node continues on error. n8n replaces a message that contains a
+ * system error code anywhere in it, though, and file names do
+ * ("BaseAccessory.ipt" contains EACCES): for such a file the name moves to the
+ * description, so the step and status stay readable.
  */
 function uploadFailure(
 	context: IExecuteSingleFunctions,
@@ -261,10 +263,7 @@ function uploadFailure(
 ): NodeOperationError {
 	const status = statusOf(failure.cause);
 	const original = (failure.cause as { description?: unknown; message?: unknown }) ?? {};
-	const hints = [
-		`File: "${fileName}".`,
-		typeof original.description === 'string' ? original.description : undefined,
-	];
+	const hints = [typeof original.description === 'string' ? original.description : undefined];
 	if (status === 404 || status === 405) {
 		hints.push('The file upload channel needs Vault 2027.2 or newer.');
 	}
@@ -274,10 +273,18 @@ function uploadFailure(
 		);
 	}
 	const reason = typeof original.message === 'string' ? `: ${original.message}` : '';
-	return new NodeOperationError(context.getNode(), failure.cause as Error, {
-		message: `Uploading the file to Vault failed while ${failure.step}${status ? ` (HTTP ${status})` : ''}${reason}`,
-		description: hints.filter(Boolean).join(' '),
-	});
+	const outcome = ` to Vault failed while ${failure.step}${status ? ` (HTTP ${status})` : ''}${reason}`;
+	const build = (message: string, notes: Array<string | undefined>) =>
+		new NodeOperationError(context.getNode(), failure.cause as Error, {
+			message,
+			description: notes.filter(Boolean).join(' ') || undefined,
+		});
+
+	const withName = `Uploading "${fileName}"${outcome}`;
+	const named = build(withName, hints);
+	// n8n left the message alone, so it will again when it wraps this error.
+	if (named.message === withName) return named;
+	return build(`Uploading the file${outcome}`, [`File: "${fileName}".`, ...hints]);
 }
 
 /** Uploads the input binary and returns the ticket, as a node error on failure. */
