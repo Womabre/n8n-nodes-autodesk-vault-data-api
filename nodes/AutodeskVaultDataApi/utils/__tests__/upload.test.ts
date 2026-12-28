@@ -313,10 +313,29 @@ describe('uploadForAddFile', () => {
 			.catch((e) => e)) as NodeOperationError;
 		expect(error).toBeInstanceOf(NodeOperationError);
 		expect(error.message).toBe(
-			'Uploading "Bracket.ipt" to Vault failed while opening the upload session (HTTP 403): Forbidden',
+			'Uploading the file to Vault failed while opening the upload session (HTTP 403): Forbidden',
 		);
-		expect(error.description).toBe('No permission on the folder');
+		expect(error.description).toBe('File: "Bracket.ipt". No permission on the folder');
 	});
+
+	// n8n replaces a message that contains a system error code anywhere in it.
+	it.each(['BaseAccessory.ipt', 'Eperm-Housing.iam', 'Genoent.idw'])(
+		'keeps the step and status for %s, a file name that contains a system error code',
+		async (fileName) => {
+			const refused = Object.assign(new Error('Forbidden'), { httpCode: '403' });
+			const { ctx } = makeCtx(
+				{ vaultId: '9' },
+				{ binary: { fileName }, fail: (path) => (path === '/file-uploads' ? refused : undefined) },
+			);
+			const error = (await uploadForAddFile.run
+				.call(ctx, request())
+				.catch((e) => e)) as NodeOperationError;
+			expect(error.message).toBe(
+				'Uploading the file to Vault failed while opening the upload session (HTTP 403): Forbidden',
+			);
+			expect(error.description).toBe(`File: "${fileName}".`);
+		},
+	);
 
 	it('hints at the Vault version on a 404 and at running again after a failed part', async () => {
 		const missing = Object.assign(new Error('Not Found'), { httpCode: '404' });

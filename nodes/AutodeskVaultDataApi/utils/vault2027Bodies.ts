@@ -203,9 +203,10 @@ export const addFileBody: BodyBuilder = defineBody({
 export const checkInBody: BodyBuilder = defineBody({
 	reads: { checkInComment: '', keepCheckedOut: false },
 	build(values) {
-		const body: IDataObject = {};
+		// Keep Checked Out is always sent: n8n sends no body at all for an empty
+		// object, and a check-in without a comment would go out without one.
+		const body: IDataObject = { keepCheckedOut: Boolean(values.keepCheckedOut) };
 		if (values.checkInComment) body.comment = String(values.checkInComment);
-		if (values.keepCheckedOut) body.keepCheckedOut = true;
 		return body;
 	},
 });

@@ -172,8 +172,11 @@ describe('checkInBody', () => {
 		});
 	});
 
-	it('sends an empty object when nothing is set', async () => {
-		expect(await body(checkInBody, {})).toEqual({});
+	it('always sends Keep Checked Out, so a check-in without a comment still has a body', async () => {
+		expect(await body(checkInBody, {})).toEqual({ keepCheckedOut: false });
+		expect(await body(checkInBody, { checkInComment: '', keepCheckedOut: false })).toEqual({
+			keepCheckedOut: false,
+		});
 	});
 });
 

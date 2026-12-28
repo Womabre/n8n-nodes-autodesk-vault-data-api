@@ -249,6 +249,10 @@ function statusOf(error: unknown): number | undefined {
 /**
  * The node error for a failed upload: it names the step and keeps Vault's own
  * description, with a hint only where one applies.
+ *
+ * The file name goes in the description, never in the message: n8n replaces a
+ * message that contains a system error code anywhere in it, and file names do
+ * ("BaseAccessory.ipt" contains EACCES).
  */
 function uploadFailure(
 	context: IExecuteSingleFunctions,
@@ -257,7 +261,10 @@ function uploadFailure(
 ): NodeOperationError {
 	const status = statusOf(failure.cause);
 	const original = (failure.cause as { description?: unknown; message?: unknown }) ?? {};
-	const hints = [typeof original.description === 'string' ? original.description : undefined];
+	const hints = [
+		`File: "${fileName}".`,
+		typeof original.description === 'string' ? original.description : undefined,
+	];
 	if (status === 404 || status === 405) {
 		hints.push('The file upload channel needs Vault 2027.2 or newer.');
 	}
@@ -268,8 +275,8 @@ function uploadFailure(
 	}
 	const reason = typeof original.message === 'string' ? `: ${original.message}` : '';
 	return new NodeOperationError(context.getNode(), failure.cause as Error, {
-		message: `Uploading "${fileName}" to Vault failed while ${failure.step}${status ? ` (HTTP ${status})` : ''}${reason}`,
-		description: hints.filter(Boolean).join(' ') || undefined,
+		message: `Uploading the file to Vault failed while ${failure.step}${status ? ` (HTTP ${status})` : ''}${reason}`,
+		description: hints.filter(Boolean).join(' '),
 	});
 }
 
