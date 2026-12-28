@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+	NodeApiError,
 	NodeOperationError,
 	type IExecuteSingleFunctions,
 	type IHttpRequestOptions,
+	type JsonObject,
 } from 'n8n-workflow';
 import {
 	bufferParts,
@@ -312,17 +314,22 @@ describe('uploadForAddFile', () => {
 			.call(ctx, request())
 			.catch((e) => e)) as NodeOperationError;
 		expect(error).toBeInstanceOf(NodeOperationError);
+		// The message is all an item shows when the node continues on error, so
+		// it has to say which file failed.
 		expect(error.message).toBe(
-			'Uploading the file to Vault failed while opening the upload session (HTTP 403): Forbidden',
+			'Uploading "Bracket.ipt" to Vault failed while opening the upload session (HTTP 403): Forbidden',
 		);
-		expect(error.description).toBe('File: "Bracket.ipt". No permission on the folder');
+		expect(error.description).toBe('No permission on the folder');
 	});
 
 	// n8n replaces a message that contains a system error code anywhere in it.
 	it.each(['BaseAccessory.ipt', 'Eperm-Housing.iam', 'Genoent.idw'])(
 		'keeps the step and status for %s, a file name that contains a system error code',
 		async (fileName) => {
-			const refused = Object.assign(new Error('Forbidden'), { httpCode: '403' });
+			const refused = Object.assign(new Error('Forbidden'), {
+				httpCode: '403',
+				description: 'No permission on the folder',
+			});
 			const { ctx } = makeCtx(
 				{ vaultId: '9' },
 				{ binary: { fileName }, fail: (path) => (path === '/file-uploads' ? refused : undefined) },
@@ -333,7 +340,31 @@ describe('uploadForAddFile', () => {
 			expect(error.message).toBe(
 				'Uploading the file to Vault failed while opening the upload session (HTTP 403): Forbidden',
 			);
-			expect(error.description).toBe(`File: "${fileName}".`);
+			expect(error.description).toBe(`File: "${fileName}". No permission on the folder`);
+		},
+	);
+
+	// When the node stops on error, n8n wraps the error in a NodeApiError built
+	// from its message and description, which checks the message once more.
+	it.each(['Bracket.ipt', 'BaseAccessory.ipt'])(
+		'still names %s, the step and the status after n8n wraps the error',
+		async (fileName) => {
+			const refused = Object.assign(new Error('Forbidden'), { httpCode: '403' });
+			const { ctx } = makeCtx(
+				{ vaultId: '9' },
+				{ binary: { fileName }, fail: (path) => (path === '/file-uploads' ? refused : undefined) },
+			);
+			const error = (await uploadForAddFile.run
+				.call(ctx, request())
+				.catch((e) => e)) as NodeOperationError;
+			const wrapped = new NodeApiError(ctx.getNode(), error as unknown as JsonObject, {
+				message: error.message,
+				description: error.description ?? undefined,
+				httpCode: 'none',
+			});
+			expect(wrapped.message).toBe(error.message);
+			expect(wrapped.message).toContain('while opening the upload session (HTTP 403)');
+			expect(`${wrapped.message} ${wrapped.description ?? ''}`).toContain(`"${fileName}"`);
 		},
 	);
 
